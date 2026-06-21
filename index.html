@@ -61,6 +61,25 @@
         button.warning-btn { background-color: var(--warning); }
         button.warning-btn:hover { background-color: #d68910; }
         
+        .add-pass-btn {
+            background-color: var(--success);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            font-size: 14px;
+            line-height: 14px;
+            cursor: pointer;
+            padding: 0;
+            margin-left: 5px;
+            vertical-align: middle;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .add-pass-btn:hover { background-color: #27ae60; }
+
         .team-list { margin-bottom: 20px; }
         .team-badge {
             display: inline-block;
@@ -83,7 +102,7 @@
         }
         .score-item { text-align: center; margin: 5px 15px; }
         .score-item span { font-size: 24px; font-weight: bold; display: block; }
-        .score-item small { font-size: 12px; color: #bdc3c7; }
+        .score-item small { font-size: 13px; color: #bdc3c7; display: flex; align-items: center; justify-content: center; margin-top: 5px; }
         
         .timer {
             font-size: 48px;
@@ -144,7 +163,8 @@
         <h2 id="current-team-display">Turno de: </h2>
         
         <div id="category-selection" class="categories">
-            </div>
+            <!-- Los botones se generan desde JS -->
+        </div>
 
         <div id="play-area" class="hidden">
             <h3 id="selected-category-display"></h3>
@@ -174,19 +194,20 @@
 
     <script>
         const wordsDB = {
-            "Personas, Lugares o Animales": ["Chihuahua", "Bombero", "Jirafa", "París", "Venecia", "Peluquero", "Astronauta", "León", "Mecánico", "Abogado", "Javier Milei", "Messi", "Diego Maradona", "El Obelisco"],
-            "Objetos": ["PlayStation 5", "Parrilla", "Mate", "Termo", "Joystick", "Sacacorchos", "Aire Acondicionado", "Aspiradora Robot", "Guitarra", "Bicicleta", "Auriculares", "Cargador", "Microondas"],
-            "Acciones": ["Cocinar", "Nadar", "Viajar en tren", "Festejar", "Programar", "Cantar", "Bailar", "Dormir", "Llorar de risa", "Apostar", "Manejar", "Planchar", "Robar"],
-            "Difíciles": ["Obligaciones Negociables", "Experiencia de Usuario", "Latencia", "Infinito", "Celos", "Ecosistema", "Ironía", "Evolución", "Ciberseguridad", "Inteligencia Artificial", "Criptomoneda", "Nostalgia"],
-            "Todos Juegan": ["Cumpleaños", "Asado", "Recital", "Pizza", "Campeonato", "Estadio", "Cine", "Brindis", "Amistad", "Vacaciones", "Helado", "Dinosaurio", "Superhéroe"]
+            "Personas, Lugares o Animales": ["Jafar Panahi", "Oscar Piastri", "Max Verstappen", "Colin Jost", "Kathryn Newton", "Ed Helms", "Chihuahua", "Jirafa", "París", "Venecia", "Peluquero", "Astronauta", "Mecánico", "Abogado", "El Obelisco", "Director de Orquesta"],
+            "Objetos": ["PlayStation 5", "Casco de Fórmula 1", "Parrilla", "Termo", "Joystick", "Aspiradora Robot", "Guitarra Eléctrica", "Sable de Luz", "Auriculares Inalámbricos", "Entrada de Recital", "Disco de Vinilo", "Máquina de escribir"],
+            "Acciones": ["Gritar un gol", "Tocar un solo de guitarra", "Viajar en tren", "Hacer un asado", "Programar", "Hacer headbanging", "Llorar de risa", "Manejar en la ruta", "Planchar", "Robar un banco", "Hacer un deploy"],
+            "Difíciles": ["Evolución Estructural", "Voz Pasiva", "Tipografía Unificada", "Obligaciones Negociables", "Experiencia de Usuario", "Latencia", "Infinito", "Ecosistema", "Ironía", "Ciberseguridad", "Nostalgia", "Letras del Tesoro"],
+            "Películas": ["It Was Just an Accident", "Ready or Not 2", "Scream 7", "Abigail", "El Padrino", "Volver al Futuro", "Matrix", "El Señor de los Anillos", "Jurassic Park", "El Resplandor", "Pulp Fiction", "Terminator"],
+            "Todos Juegan": ["Cumpleaños", "Asado", "Recital", "Pizza", "Campeonato", "Estadio", "Cine IMAX", "Brindis", "Amistad", "Vacaciones", "Helado", "Superhéroe", "Festival de Música"]
         };
 
-        // Estado global del juego
         let state = {
             teams: [],
             scores: {},
             usedCategories: {}, 
             teamPasses: {}, 
+            usedWords: [], 
             currentTeamIndex: 0,
             gameStarted: false
         };
@@ -196,52 +217,42 @@
         let timeLeft = 60;
         let timerInterval = null;
 
-        // --- MANEJO DE SONIDOS ---
         function playAlarm(type) {
             const AudioContext = window.AudioContext || window.webkitAudioContext;
             if (!AudioContext) return;
             const ctx = new AudioContext();
             
             if (type === 'warning') {
-                // 2 beeps cortos y agudos para los 10 segundos
                 for (let i = 0; i < 2; i++) {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
                     osc.connect(gain);
                     gain.connect(ctx.destination);
-                    
                     osc.type = 'triangle';
-                    osc.frequency.value = 800; // Sonido más agudo
-                    
+                    osc.frequency.value = 800; 
                     const startTime = ctx.currentTime + (i * 0.2);
                     gain.gain.setValueAtTime(0.05, startTime);
                     gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.1);
-                    
                     osc.start(startTime);
                     osc.stop(startTime + 0.1);
                 }
             } else if (type === 'end') {
-                // 3 beeps fuertes para el final
                 for (let i = 0; i < 3; i++) {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
                     osc.connect(gain);
                     gain.connect(ctx.destination);
-                    
                     osc.type = 'square';
                     osc.frequency.value = 600;
-                    
                     const startTime = ctx.currentTime + (i * 0.4);
                     gain.gain.setValueAtTime(0.1, startTime);
                     gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
-                    
                     osc.start(startTime);
                     osc.stop(startTime + 0.3);
                 }
             }
         }
 
-        // --- MANEJO DE ESTADO Y PERSISTENCIA ---
         window.onload = () => {
             const savedState = localStorage.getItem('pictionaryState');
             if (savedState) {
@@ -249,6 +260,10 @@
                 if (!state.teamPasses) {
                     state.teamPasses = {};
                     state.teams.forEach(t => state.teamPasses[t] = 3);
+                    saveState();
+                }
+                if (!state.usedWords) {
+                    state.usedWords = [];
                     saveState();
                 }
 
@@ -274,7 +289,6 @@
             }
         }
 
-        // --- CONFIGURACIÓN ---
         function handleEnter(e) {
             if (e.key === 'Enter') addTeam();
         }
@@ -318,19 +332,30 @@
                 <div class="score-item">
                     ${t}
                     <span>${state.scores[t]}</span>
-                    <small>Pases: ${state.teamPasses[t]}</small>
+                    <small>
+                        Pases: ${state.teamPasses[t]} 
+                        <button class="add-pass-btn" onclick="addPass('${t}')" title="Sumar un pase">+</button>
+                    </small>
                 </div>
             `).join('');
         }
 
-        // --- FLUJO DEL JUEGO ---
+        function addPass(teamName) {
+            state.teamPasses[teamName]++;
+            saveState();
+            updateScoreBoard();
+            // Si le sumamos un pase al equipo que está jugando ahora, actualizamos su botón de pases
+            if (state.teams[state.currentTeamIndex] === teamName) {
+                updatePassesUI();
+            }
+        }
+
         function startTurn() {
             const currentTeam = state.teams[state.currentTeamIndex];
             document.getElementById('current-team-display').innerText = `Turno de: ${currentTeam}`;
             document.getElementById('category-selection').classList.remove('hidden');
             document.getElementById('play-area').classList.add('hidden');
             
-            // Limpiar estado visual del timer
             const timerDiv = document.getElementById('timer');
             timerDiv.classList.remove('time-up', 'warning-time');
             
@@ -343,7 +368,6 @@
             const currentTeam = state.teams[state.currentTeamIndex];
             const allCategories = Object.keys(wordsDB);
             
-            // Si el equipo ya usó todas las categorías, las reseteamos
             if (state.usedCategories[currentTeam].length === allCategories.length) {
                 state.usedCategories[currentTeam] = [];
                 saveState();
@@ -382,7 +406,6 @@
             document.getElementById('pre-start-area').classList.remove('hidden');
             document.getElementById('active-play-area').classList.add('hidden');
             
-            // Resetear estilos de palabra
             const wordDisplay = document.getElementById('word-display');
             wordDisplay.classList.remove('word-hidden');
             
@@ -397,31 +420,26 @@
             document.getElementById('pre-start-area').classList.add('hidden');
             document.getElementById('active-play-area').classList.remove('hidden');
             
-            // Ocultar la palabra
             const wordDisplay = document.getElementById('word-display');
             wordDisplay.innerText = "🤫 ¡A dibujar!";
             wordDisplay.classList.add('word-hidden');
             
-            // Iniciar el reloj
             timerInterval = setInterval(() => {
                 timeLeft--;
                 const timerDiv = document.getElementById('timer');
                 timerDiv.innerText = timeLeft;
                 
-                // Alarma aviso 10 segundos
                 if (timeLeft === 10) {
                     timerDiv.classList.add('warning-time');
                     playAlarm('warning');
                 }
                 
-                // Fin del tiempo
                 if (timeLeft <= 0) {
                     clearInterval(timerInterval);
                     timerDiv.innerText = "¡TIEMPO!";
                     timerDiv.classList.remove('warning-time');
                     timerDiv.classList.add('time-up');
                     
-                    // Revelar palabra
                     wordDisplay.innerText = currentWord;
                     wordDisplay.classList.remove('word-hidden');
                     
@@ -432,7 +450,19 @@
 
         function setNewWord() {
             const wordList = wordsDB[currentCategory];
-            currentWord = wordList[Math.floor(Math.random() * wordList.length)];
+            const availableWords = wordList.filter(w => !state.usedWords.includes(w));
+            
+            if (availableWords.length === 0) {
+                state.usedWords = state.usedWords.filter(w => !wordList.includes(w));
+                saveState();
+                setNewWord(); 
+                return;
+            }
+
+            currentWord = availableWords[Math.floor(Math.random() * availableWords.length)];
+            state.usedWords.push(currentWord); 
+            saveState();
+            
             document.getElementById('word-display').innerText = currentWord;
         }
 
@@ -443,7 +473,7 @@
                 saveState();
                 updateScoreBoard(); 
                 updatePassesUI();
-                setNewWord();
+                setNewWord(); 
             }
         }
 
