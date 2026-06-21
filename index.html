@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pictionary - 34 Vueltas al Sol</title>
+    <style>
+        :root {
+            --bg-color: #f4f4f9;
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --text: #333;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1, h2, h3 { color: var(--primary); text-align: center; }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            width: calc(100% - 24px);
+            margin-bottom: 10px;
+        }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background 0.3s;
+        }
+        button:hover { background-color: #1a252f; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.action-btn { background-color: var(--accent); }
+        button.action-btn:hover { background-color: #c0392b; }
+        button.success-btn { background-color: var(--success); }
+        button.success-btn:hover { background-color: #27ae60; }
+        button.warning-btn { background-color: var(--warning); }
+        button.warning-btn:hover { background-color: #d68910; }
+        
+        .team-list { margin-bottom: 20px; }
+        .team-badge {
+            display: inline-block;
+            background: #eee;
+            padding: 8px 12px;
+            border-radius: 20px;
+            margin: 5px;
+            font-weight: bold;
+        }
+        #game-section { display: none; }
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            background: var(--primary);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .score-item { text-align: center; margin: 5px 15px; }
+        .score-item span { font-size: 24px; font-weight: bold; display: block; }
+        .score-item small { font-size: 12px; color: #bdc3c7; }
+        
+        .timer {
+            font-size: 48px;
+            font-weight: bold;
+            color: var(--accent);
+            text-align: center;
+            margin: 20px 0;
+            transition: color 0.3s;
+        }
+        .timer.warning-time {
+            color: var(--warning);
+        }
+        .timer.time-up {
+            color: red;
+            animation: blink 1s linear infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        .word-display {
+            font-size: 32px;
+            font-weight: bold;
+            text-align: center;
+            padding: 20px;
+            background: #ecf0f1;
+            border-radius: 8px;
+            margin: 20px 0;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .word-hidden {
+            color: #7f8c8d;
+            font-style: italic;
+        }
+        .categories { display: flex; flex-direction: column; gap: 10px; }
+        .hidden { display: none !important; }
+        .reset-link { color: #95a5a6; font-size: 14px; text-decoration: underline; cursor: pointer; text-align: center; display: block; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="setup-section">
+        <h1>Pictionary</h1>
+        <h2>Configuración de Equipos</h2>
+        <input type="text" id="team-input" placeholder="Nombre del equipo..." onkeypress="handleEnter(event)">
+        <button onclick="addTeam()">Agregar Equipo</button>
+        
+        <div class="team-list" id="team-list"></div>
+        
+        <button class="success-btn" onclick="startGame()" style="width: 100%; margin-left: 0;">¡Empezar Juego!</button>
+        <span class="reset-link" onclick="resetAll()">Borrar datos y reiniciar app</span>
+    </div>
+
+    <div class="container" id="game-section">
+        <div class="score-board" id="score-board"></div>
+        
+        <h2 id="current-team-display">Turno de: </h2>
+        
+        <div id="category-selection" class="categories">
+            </div>
+
+        <div id="play-area" class="hidden">
+            <h3 id="selected-category-display"></h3>
+            
+            <div class="word-display" id="word-display">***</div>
+            
+            <div id="pre-start-area" style="text-align: center;">
+                <p>Lean la palabra sin que los demás vean.</p>
+                <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 15px;">
+                    <button id="btn-pass-pre" class="warning-btn" style="font-size: 16px; padding: 15px 20px;" onclick="passWord()">Cambiar Palabra</button>
+                    <button class="success-btn" style="font-size: 16px; padding: 15px 20px;" onclick="acceptAndStartTimer()">¡Aceptar e Iniciar Tiempo!</button>
+                </div>
+            </div>
+
+            <div id="active-play-area" class="hidden">
+                <div class="timer" id="timer">60</div>
+                <div style="text-align: center;">
+                    <button class="success-btn" style="font-size: 20px; padding: 15px 30px;" onclick="endTurn(true)">¡Adivinaron! (+1 Punto)</button>
+                    <br><br>
+                    <button class="action-btn" onclick="endTurn(false)">Terminar Turno (No adivinaron)</button>
+                </div>
+            </div>
+        </div>
+        
+        <span class="reset-link" onclick="resetAll()">Terminar juego y borrar datos</span>
+    </div>
+
+    <script>
+        const wordsDB = {
+            "Personas, Lugares o Animales": ["Chihuahua", "Bombero", "Jirafa", "París", "Venecia", "Peluquero", "Astronauta", "León", "Mecánico", "Abogado", "Javier Milei", "Messi", "Diego Maradona", "El Obelisco"],
+            "Objetos": ["PlayStation 5", "Parrilla", "Mate", "Termo", "Joystick", "Sacacorchos", "Aire Acondicionado", "Aspiradora Robot", "Guitarra", "Bicicleta", "Auriculares", "Cargador", "Microondas"],
+            "Acciones": ["Cocinar", "Nadar", "Viajar en tren", "Festejar", "Programar", "Cantar", "Bailar", "Dormir", "Llorar de risa", "Apostar", "Manejar", "Planchar", "Robar"],
+            "Difíciles": ["Obligaciones Negociables", "Experiencia de Usuario", "Latencia", "Infinito", "Celos", "Ecosistema", "Ironía", "Evolución", "Ciberseguridad", "Inteligencia Artificial", "Criptomoneda", "Nostalgia"],
+            "Todos Juegan": ["Cumpleaños", "Asado", "Recital", "Pizza", "Campeonato", "Estadio", "Cine", "Brindis", "Amistad", "Vacaciones", "Helado", "Dinosaurio", "Superhéroe"]
+        };
+
+        // Estado global del juego
+        let state = {
+            teams: [],
+            scores: {},
+            usedCategories: {}, 
+            teamPasses: {}, 
+            currentTeamIndex: 0,
+            gameStarted: false
+        };
+        
+        let currentCategory = "";
+        let currentWord = "";
+        let timeLeft = 60;
+        let timerInterval = null;
+
+        // --- MANEJO DE SONIDOS ---
+        function playAlarm(type) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            const ctx = new AudioContext();
+            
+            if (type === 'warning') {
+                // 2 beeps cortos y agudos para los 10 segundos
+                for (let i = 0; i < 2; i++) {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    
+                    osc.type = 'triangle';
+                    osc.frequency.value = 800; // Sonido más agudo
+                    
+                    const startTime = ctx.currentTime + (i * 0.2);
+                    gain.gain.setValueAtTime(0.05, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.1);
+                    
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.1);
+                }
+            } else if (type === 'end') {
+                // 3 beeps fuertes para el final
+                for (let i = 0; i < 3; i++) {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    
+                    osc.type = 'square';
+                    osc.frequency.value = 600;
+                    
+                    const startTime = ctx.currentTime + (i * 0.4);
+                    gain.gain.setValueAtTime(0.1, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
+                    
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.3);
+                }
+            }
+        }
+
+        // --- MANEJO DE ESTADO Y PERSISTENCIA ---
+        window.onload = () => {
+            const savedState = localStorage.getItem('pictionaryState');
+            if (savedState) {
+                state = JSON.parse(savedState);
+                if (!state.teamPasses) {
+                    state.teamPasses = {};
+                    state.teams.forEach(t => state.teamPasses[t] = 3);
+                    saveState();
+                }
+
+                if (state.gameStarted) {
+                    document.getElementById('setup-section').style.display = 'none';
+                    document.getElementById('game-section').style.display = 'block';
+                    updateScoreBoard();
+                    startTurn();
+                } else {
+                    updateTeamList();
+                }
+            }
+        };
+
+        function saveState() {
+            localStorage.setItem('pictionaryState', JSON.stringify(state));
+        }
+
+        function resetAll() {
+            if (confirm("¿Seguro que querés borrar todos los datos y reiniciar la aplicación?")) {
+                localStorage.removeItem('pictionaryState');
+                location.reload();
+            }
+        }
+
+        // --- CONFIGURACIÓN ---
+        function handleEnter(e) {
+            if (e.key === 'Enter') addTeam();
+        }
+
+        function addTeam() {
+            const input = document.getElementById('team-input');
+            const teamName = input.value.trim();
+            if (teamName && !state.teams.includes(teamName)) {
+                state.teams.push(teamName);
+                state.scores[teamName] = 0;
+                state.usedCategories[teamName] = [];
+                state.teamPasses[teamName] = 3; 
+                updateTeamList();
+                saveState();
+                input.value = '';
+            }
+        }
+
+        function updateTeamList() {
+            const list = document.getElementById('team-list');
+            list.innerHTML = state.teams.map(t => `<span class="team-badge">${t}</span>`).join('');
+        }
+
+        function startGame() {
+            if (state.teams.length < 2) {
+                alert("Agregá al menos 2 equipos para jugar.");
+                return;
+            }
+            state.gameStarted = true;
+            saveState();
+            
+            document.getElementById('setup-section').style.display = 'none';
+            document.getElementById('game-section').style.display = 'block';
+            updateScoreBoard();
+            startTurn();
+        }
+
+        function updateScoreBoard() {
+            const board = document.getElementById('score-board');
+            board.innerHTML = state.teams.map(t => `
+                <div class="score-item">
+                    ${t}
+                    <span>${state.scores[t]}</span>
+                    <small>Pases: ${state.teamPasses[t]}</small>
+                </div>
+            `).join('');
+        }
+
+        // --- FLUJO DEL JUEGO ---
+        function startTurn() {
+            const currentTeam = state.teams[state.currentTeamIndex];
+            document.getElementById('current-team-display').innerText = `Turno de: ${currentTeam}`;
+            document.getElementById('category-selection').classList.remove('hidden');
+            document.getElementById('play-area').classList.add('hidden');
+            
+            // Limpiar estado visual del timer
+            const timerDiv = document.getElementById('timer');
+            timerDiv.classList.remove('time-up', 'warning-time');
+            
+            clearInterval(timerInterval);
+            renderCategoryButtons();
+        }
+
+        function renderCategoryButtons() {
+            const container = document.getElementById('category-selection');
+            const currentTeam = state.teams[state.currentTeamIndex];
+            const allCategories = Object.keys(wordsDB);
+            
+            // Si el equipo ya usó todas las categorías, las reseteamos
+            if (state.usedCategories[currentTeam].length === allCategories.length) {
+                state.usedCategories[currentTeam] = [];
+                saveState();
+            }
+
+            container.innerHTML = '<h3>Elijan una Categoría:</h3>';
+            
+            allCategories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.innerText = cat;
+                if (cat === 'Todos Juegan') {
+                    btn.classList.add('warning-btn');
+                }
+                
+                if (state.usedCategories[currentTeam].includes(cat)) {
+                    btn.disabled = true;
+                    btn.innerText += ' (Ya jugada)';
+                } else {
+                    btn.onclick = () => selectCategory(cat);
+                }
+                
+                container.appendChild(btn);
+            });
+        }
+
+        function selectCategory(category) {
+            const currentTeam = state.teams[state.currentTeamIndex];
+            state.usedCategories[currentTeam].push(category);
+            saveState();
+
+            currentCategory = category;
+            document.getElementById('category-selection').classList.add('hidden');
+            document.getElementById('play-area').classList.remove('hidden');
+            
+            document.getElementById('selected-category-display').innerText = `Categoría: ${category}`;
+            document.getElementById('pre-start-area').classList.remove('hidden');
+            document.getElementById('active-play-area').classList.add('hidden');
+            
+            // Resetear estilos de palabra
+            const wordDisplay = document.getElementById('word-display');
+            wordDisplay.classList.remove('word-hidden');
+            
+            timeLeft = 60;
+            document.getElementById('timer').innerText = "60";
+            
+            updatePassesUI();
+            setNewWord();
+        }
+
+        function acceptAndStartTimer() {
+            document.getElementById('pre-start-area').classList.add('hidden');
+            document.getElementById('active-play-area').classList.remove('hidden');
+            
+            // Ocultar la palabra
+            const wordDisplay = document.getElementById('word-display');
+            wordDisplay.innerText = "🤫 ¡A dibujar!";
+            wordDisplay.classList.add('word-hidden');
+            
+            // Iniciar el reloj
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                const timerDiv = document.getElementById('timer');
+                timerDiv.innerText = timeLeft;
+                
+                // Alarma aviso 10 segundos
+                if (timeLeft === 10) {
+                    timerDiv.classList.add('warning-time');
+                    playAlarm('warning');
+                }
+                
+                // Fin del tiempo
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    timerDiv.innerText = "¡TIEMPO!";
+                    timerDiv.classList.remove('warning-time');
+                    timerDiv.classList.add('time-up');
+                    
+                    // Revelar palabra
+                    wordDisplay.innerText = currentWord;
+                    wordDisplay.classList.remove('word-hidden');
+                    
+                    playAlarm('end');
+                }
+            }, 1000);
+        }
+
+        function setNewWord() {
+            const wordList = wordsDB[currentCategory];
+            currentWord = wordList[Math.floor(Math.random() * wordList.length)];
+            document.getElementById('word-display').innerText = currentWord;
+        }
+
+        function passWord() {
+            const currentTeam = state.teams[state.currentTeamIndex];
+            if (state.teamPasses[currentTeam] > 0) {
+                state.teamPasses[currentTeam]--;
+                saveState();
+                updateScoreBoard(); 
+                updatePassesUI();
+                setNewWord();
+            }
+        }
+
+        function updatePassesUI() {
+            const currentTeam = state.teams[state.currentTeamIndex];
+            const passesLeft = state.teamPasses[currentTeam];
+            const btnPre = document.getElementById('btn-pass-pre');
+            
+            btnPre.innerText = `Cambiar Palabra (${passesLeft} restantes)`;
+            btnPre.disabled = (passesLeft === 0);
+        }
+
+        function endTurn(won) {
+            clearInterval(timerInterval);
+            if (won) {
+                state.scores[state.teams[state.currentTeamIndex]]++;
+            }
+            
+            state.currentTeamIndex = (state.currentTeamIndex + 1) % state.teams.length;
+            saveState(); 
+            
+            updateScoreBoard();
+            startTurn();
+        }
+    </script>
+</body>
+</html>
